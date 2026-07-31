@@ -1,0 +1,6 @@
+{
+  "name": "Traffic.AI Command Center",
+  "description": "Real-time AI traffic management, adaptive signal control, computer vision analytics, and regional emergency override hub.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
