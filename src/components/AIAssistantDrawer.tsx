@@ -22,8 +22,9 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     const textToQuery = customPrompt || prompt;
     if (!textToQuery && !customPrompt) return;
 
-    setLoading(true);
-    setAiResponse(null);
+   setLoading(true);
+setAiResponse(null);
+setPrompt('');
 
     try {
       const res = await fetch('/api/gemini/traffic-analysis', {
@@ -38,18 +39,30 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         }),
       });
 
-      const data = await res.json();
-      if (data.success && data.analysis) {
-        setAiResponse(data.analysis);
-      } else if (data.fallback) {
-        setAiResponse(data.fallback);
-      } else {
-        setAiResponse("AI Copilot generated signal timing recommendation for " + currentIntersection.name);
-      }
+     const data = await res.json();
+
+if (!res.ok) {
+  setAiResponse(
+    data.fallback ||
+      data.error ||
+      'Unable to generate AI traffic analysis.'
+  );
+  return;
+}
+
+if (data.success && data.analysis) {
+  setAiResponse(data.analysis);
+} else if (data.fallback) {
+  setAiResponse(data.fallback);
+} else {
+  setAiResponse(
+     'The AI service returned no analysis. No traffic-control recommendation was generated.'
+  );
+}
     } catch (err) {
       console.error(err);
       setAiResponse(
-        "AI Command Strategy:\n1. Extend Northbound Green Wave by +8 seconds.\n2. Maintain Cross-Traffic window at 22s.\n3. Issue eco-deceleration advice to transit buses to cut idle CO2 spikes."
+        'Unable to reach the Traffic.AI backend. No traffic-control recommendation was generated.'
       );
     } finally {
       setLoading(false);

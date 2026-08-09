@@ -4,14 +4,19 @@ import { EmergencyVehicle, EventLog } from '../types';
 
 interface EmergencyViewProps {
   onAddEventLog: (log: Omit<EventLog, 'id'>) => void;
+  onActivateEmergencyCorridor: (intersectionIds: string[]) => void;
 }
 
-export const EmergencyView: React.FC<EmergencyViewProps> = ({ onAddEventLog }) => {
+export const EmergencyView: React.FC<EmergencyViewProps> = ({
+  onAddEventLog,
+  onActivateEmergencyCorridor,
+}) => {
   const [vehicles, setVehicles] = useState<EmergencyVehicle[]>(MOCK_EMERGENCY_VEHICLES);
   const [activePreemptionVehicleId, setActivePreemptionVehicleId] = useState<string | null>('ev-1');
 
   const handlePreemptRoute = (vehicle: EmergencyVehicle) => {
     setActivePreemptionVehicleId(vehicle.id);
+    onActivateEmergencyCorridor(vehicle.routeIntersections);
 
     setVehicles((prev) =>
       prev.map((v) =>

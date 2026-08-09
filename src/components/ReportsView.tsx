@@ -13,7 +13,44 @@ import {
 import { HOURLY_TRAFFIC_DATA, AI_EFFICIENCY_DATA } from '../data/mockData';
 
 export const ReportsView: React.FC = () => {
+   const handleExportAnalytics = () => {
+    const data = HOURLY_TRAFFIC_DATA as Record<string, unknown>[];
+
+    if (data.length === 0) {
+      return;
+    }
+
+    const headers = Object.keys(data[0]);
+
+    const csvRows = [
+      headers.join(','),
+      ...data.map((row) =>
+        headers
+          .map((header) => `"${String(row[header] ?? '').replace(/"/g, '""')}"`)
+          .join(',')
+      ),
+    ];
+
+    const csv = csvRows.join('\n');
+
+    const blob = new Blob([csv], {
+      type: 'text/csv;charset=utf-8;',
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = 'traffic-analytics-report.csv';
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+  };
   return (
+  
     <div className="space-y-6">
       {/* Top Banner */}
       <div className="glass-panel p-6 rounded-2xl border border-[#3e4850] bg-gradient-to-r from-[#171f33] via-[#131b2e] to-[#0b1326] shadow-2xl flex justify-between items-center">
@@ -30,13 +67,11 @@ export const ReportsView: React.FC = () => {
         </div>
 
         <button
-          onClick={() => {
-            alert('Generating PDF Traffic & Environmental Compliance Report...');
-          }}
+        onClick={handleExportAnalytics}
           className="px-4 py-2.5 bg-[#89ceff] hover:bg-[#38bdf8] text-[#00344d] font-bold text-xs font-label-caps rounded-lg transition-all shadow-md active:scale-95 flex items-center gap-2"
         >
           <span className="material-symbols-outlined text-sm">download</span>
-          <span>Export Analytics</span>
+          <span>Export CSV</span>
         </button>
       </div>
 

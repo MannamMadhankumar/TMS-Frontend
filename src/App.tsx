@@ -22,7 +22,13 @@ export default function App() {
   const [intersections, setIntersections] = useState<IntersectionData[]>(INITIAL_INTERSECTIONS);
   const [selectedIntersectionId, setSelectedIntersectionId] = useState<string>('INT-504');
   const [eventLogs, setEventLogs] = useState<EventLog[]>(INITIAL_EVENT_LOGS);
+  const [aiSensitivity, setAiSensitivity] = useState(
+  'High Precision (0.95 Threshold)'
+);
 
+const [refreshRate, setRefreshRate] = useState(
+  '60 FPS Ultra-HD'
+);
   // Modals & Drawers State
   const [isSystemScanOpen, setIsSystemScanOpen] = useState<boolean>(false);
   const [isManualOverrideOpen, setIsManualOverrideOpen] = useState<boolean>(false);
@@ -57,29 +63,52 @@ export default function App() {
     );
   };
 
-  const handleTriggerEmergencyOverride = () => {
-    // Force green wave across INT-504 and INT-505
-    setIntersections((prev) =>
-      prev.map((item) => ({
-        ...item,
-        signalState: 'green',
-        secondsRemaining: 120,
-        emergencyStatus: 'ACTIVE_PREEMPT',
-      }))
-    );
+ const handleTriggerEmergencyOverride = () => {
+  const emergencyIntersectionIds = ['INT-504', 'INT-505'];
 
-    const nowStr = new Date().toTimeString().split(' ')[0] + '.000';
-    handleAddEventLog({
-      timestamp: nowStr,
-      entity: 'GLOBAL_EMERGENCY_OVERRIDE',
-      eventType: 'GLOBAL OVERRIDE ACTIVATED: All North Corridor Signals Forced Green',
-      aiConfidence: '1.000',
-      status: 'ALERT',
-      intersectionId: 'GLOBAL',
-    });
+  setIntersections((prev) =>
+    prev.map((item) =>
+      emergencyIntersectionIds.includes(item.id)
+        ? {
+            ...item,
+            signalState: 'green',
+            secondsRemaining: 120,
+            emergencyStatus: 'ACTIVE_PREEMPT',
+          }
+        : item
+    )
+  );
 
-    alert('⚠️ GLOBAL EMERGENCY OVERRIDE ACTIVATED: Regional North Corridor signals set to Green Clearance Wave (120s).');
-  };
+  const nowStr = new Date().toTimeString().split(' ')[0] + '.000';
+
+  handleAddEventLog({
+    timestamp: nowStr,
+    entity: 'EMERGENCY_CORRIDOR',
+    eventType:
+      'EMERGENCY PRE-EMPTION ACTIVATED: INT-504 & INT-505 Green Wave',
+    aiConfidence: '1.000',
+    status: 'ALERT',
+    intersectionId: 'INT-504',
+  });
+
+  alert(
+    'Emergency corridor activated: INT-504 and INT-505 set to Green Clearance Wave for 120s.'
+  );
+};
+  const handleEmergencyCorridor = (intersectionIds: string[]) => {
+  setIntersections((prev) =>
+    prev.map((item) =>
+      intersectionIds.includes(item.id)
+        ? {
+            ...item,
+            signalState: 'green',
+            secondsRemaining: 120,
+            emergencyStatus: 'ACTIVE_PREEMPT',
+          }
+        : item
+    )
+  );
+};
 
   return (
     <div className="min-h-screen bg-[#0b1326] text-[#dae2fd] font-[#Inter] selection:bg-[#89ceff]/30 selection:text-[#89ceff]">
@@ -132,7 +161,10 @@ export default function App() {
         )}
 
         {activeTab === 'emergency' && (
-          <EmergencyView onAddEventLog={handleAddEventLog} />
+        <EmergencyView
+  onAddEventLog={handleAddEventLog}
+  onActivateEmergencyCorridor={handleEmergencyCorridor}
+/>
         )}
 
         {activeTab === 'reports' && <ReportsView />}
@@ -239,7 +271,11 @@ export default function App() {
             <div className="py-4 space-y-4 font-data-mono text-xs">
               <div>
                 <label className="text-[#bec8d2] block mb-1">AI Inference Model Sensitivity</label>
-                <select className="w-full bg-[#171f33] border border-[#3e4850] rounded p-2 text-white">
+               <select
+  value={aiSensitivity}
+  onChange={(e) => setAiSensitivity(e.target.value)}
+  className="w-full bg-[#171f33] border border-[#3e4850] rounded p-2 text-white"
+>
                   <option>High Precision (0.95 Threshold)</option>
                   <option>Balanced (0.85 Threshold)</option>
                   <option>High Recall (0.75 Threshold)</option>
@@ -248,7 +284,11 @@ export default function App() {
 
               <div>
                 <label className="text-[#bec8d2] block mb-1">Video Stream Refresh Rate</label>
-                <select className="w-full bg-[#171f33] border border-[#3e4850] rounded p-2 text-white">
+                <select
+  value={refreshRate}
+  onChange={(e) => setRefreshRate(e.target.value)}
+  className="w-full bg-[#171f33] border border-[#3e4850] rounded p-2 text-white"
+>
                   <option>60 FPS Ultra-HD</option>
                   <option>30 FPS Standard</option>
                   <option>15 FPS Low-Bandwidth</option>

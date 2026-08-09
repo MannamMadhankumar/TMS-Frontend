@@ -12,14 +12,18 @@ const PORT = 3000;
 app.use(express.json());
 
 // Initialize Google GenAI client securely on server side
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY || "",
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    }
-  }
-});
+const geminiApiKey = process.env.GEMINI_API_KEY;
+
+const ai = geminiApiKey
+  ? new GoogleGenAI({
+      apiKey: geminiApiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'traffic-ai-command-center',
+        },
+      },
+    })
+  : null;
 
 // API Routes
 app.get("/api/health", (_req, res) => {
@@ -34,23 +38,67 @@ app.get("/api/health", (_req, res) => {
 // AI Traffic Copilot / Audit endpoint using Gemini 3.6 Flash
 app.post("/api/gemini/traffic-analysis", async (req, res) => {
   try {
+    if (!ai) {
+  return res.status(503).json({
+    success: false,
+    fallback:
+      "Gemini AI is not configured. Please add GEMINI_API_KEY to the .env file.",
+  });
+}
     const { intersectionName, currentFlow, queueLength, co2Ppm, prompt } = req.body;
 
-    const userPrompt = prompt || `Analyze current intersection metrics for ${intersectionName || 'Broadway & 7th'}:
-Flow: ${currentFlow || 124} vpm
-Queue Length: ${queueLength || 14.2}m
-CO2 Emissions: ${co2Ppm || 412} ppm
+    const userPrompt =
+  prompt ||
+  `Analyze the current intersection metrics using ONLY the telemetry provided below.
 
-Provide a concise 3-bullet AI Command Analysis covering:
+Intersection: ${intersectionName ?? 'Not provided'}
+Flow: ${currentFlow ?? 'Not provided'} vpm
+Queue Length: ${queueLength ?? 'Not provided'} m
+CO2 Emissions: ${co2Ppm ?? 'Not provided'} ppm
+
+Provide a concise 3-section AI Command Analysis covering:
 1. Signal Timing Optimization Strategy
 2. Platoon Dispersion Recommendation
-3. Emission Mitigation Action`;
+3. Emission Mitigation Action
+
+If any required metric is missing, clearly state that it is unavailable and explain what additional data is required. Do not invent or assume missing measurements.`;
 
     const response = await ai.models.generateContent({
       model: "gemini-3.6-flash",
       contents: userPrompt,
       config: {
-        systemInstruction: "You are the Traffic.AI Adaptive Signal Command Engine. Provide sharp, ultra-professional, bulleted traffic engineering analysis and signal control recommendations for emergency command room operators.",
+        systemInstruction: `
+You are Traffic.AI, a traffic-management decision-support assistant.
+
+Analyze ONLY the information provided in the user request.
+
+Your response must:
+
+1. Clearly identify the measured/input values provided by the user.
+2. Separate facts from assumptions and estimates.
+3. Provide practical traffic-management or signal-timing recommendations.
+4. Explain the engineering reasoning behind each recommendation.
+5. Identify important missing information when it prevents an accurate calculation.
+6. Use numerical calculations only when the required input data is available.
+7. If a value cannot be calculated from the provided data, say that it is an estimate or that additional data is required.
+8. Never invent sensor readings, lane counts, traffic capacity, saturation flow, vehicle counts, signal timings, emissions measurements, or other field data.
+9. Never claim that a recommendation is guaranteed to produce a specific queue reduction, throughput increase, emissions reduction, or travel-time improvement.
+10. Do not claim that you directly changed or controlled a traffic signal.
+11. Present recommendations as decision-support guidance that requires validation by a qualified traffic operator or engineer.
+
+When recommending signal changes, consider:
+- Current traffic demand
+- Queue length
+- Existing signal timing, if provided
+- Phase/split information, if provided
+- Lane configuration, if provided
+- Downstream congestion or spillback risk, if provided
+- Emergency priority requirements, if provided
+
+If critical information is missing, explicitly state what information is needed.
+
+Use concise, professional sections and bullet points suitable for a traffic command-center dashboard.
+`,
       },
     });
 
@@ -64,11 +112,8 @@ Provide a concise 3-bullet AI Command Analysis covering:
     res.status(500).json({
       success: false,
       error: error.message || "Failed to generate AI traffic analysis",
-      fallback: [
-        "1. Adaptive Signal Optimization: Extend Northbound green wave phase by +8s to alleviate incoming platoon.",
-        "2. Cross-Street Balance: Maintain East-West clearance window at 22s to prevent queue overflow into 8th Ave.",
-        "3. Eco-Routing Trigger: Signal eco-deceleration advice to connected transit vehicles to lower CO2 spikes."
-      ].join("\n")
+      fallback:
+  "AI analysis is temporarily unavailable. No traffic-control recommendation was generated because the Gemini service could not be reached.",
     });
   }
 });
